@@ -61,11 +61,11 @@ button.texto{border-color:transparent;background:transparent;color:var(--suave);
 .dia{display:flex;flex-direction:column;gap:0}
 .dia .cab{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap;padding-bottom:8px}
 .dia .cab span{color:var(--suave);font-size:.85rem}
-.toma{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left;border:0;border-top:1px solid var(--linea);
-  border-radius:0;background:transparent;padding:12px 0;min-height:48px;font-weight:400}
+.toma{display:flex;gap:8px;align-items:center;border-top:1px solid var(--linea);padding:8px 0;min-height:48px}
+button.mini{min-height:40px;padding:6px 10px;font-size:.8rem;font-weight:600;border-radius:10px}
+button.confirma{background:var(--alerta);border-color:var(--alerta);color:var(--panel)}
 .toma .h{font-variant-numeric:tabular-nums;font-weight:600;min-width:3.2em}
 .toma .q{flex:1}
-.toma .e{color:var(--suave);font-size:.8rem}
 .vacio{color:var(--suave);text-align:center;padding:8px 0}
 .pie{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 footer{text-align:center;color:var(--suave);font-size:.75rem}
@@ -103,7 +103,7 @@ input{font:inherit;color:var(--tinta);background:var(--fondo);border:1px solid v
 <label for="fMl">Mamadera (ml)<input id="fMl" type="number" inputmode="numeric" min="0" max="500" step="5"></label>
 <p id="error" role="alert"></p>
 <div class="fila"><button type="submit" class="principal" id="bGuardar">Guardar</button><button type="button" id="bCancelar">Cancelar</button></div>
-<button type="button" class="texto peligro" id="bBorrar">Borrar esta toma</button>
+<button type="button" class="peligro" id="bBorrar">Borrar esta toma</button>
 </form></dialog>
 <script type="application/json" id="estado">{"v":1,"rev":0,"tomas":[],"curso":null}</script>
 <script id="app">
@@ -122,7 +122,7 @@ var CUERPO = '<main>\n<header><h1>Lactancia Fili</h1><span id="aviso" role="stat
   '<label for="fMl">Mamadera (ml)<input id="fMl" type="number" inputmode="numeric" min="0" max="500" step="5"></label>\n' +
   '<p id="error" role="alert"></p>\n' +
   '<div class="fila"><button type="submit" class="principal" id="bGuardar">Guardar</button><button type="button" id="bCancelar">Cancelar</button></div>\n' +
-  '<button type="button" class="texto peligro" id="bBorrar">Borrar esta toma</button>\n</form></dialog>\n';
+  '<button type="button" class="peligro" id="bBorrar">Borrar esta toma</button>\n</form></dialog>\n';
 function armarDocumento(css, estadoJson, js) {
   return '<!DOCTYPE html>\n<html lang="es">\n<head>\n' + CABEZA + '<style id="css">' + css + '</style>\n</head>\n<body>\n' + CUERPO +
     '<script type="application/json" id="estado">' + estadoJson.replace(/</g, '\\u003c') + '<\/script>\n' +
@@ -255,7 +255,17 @@ function armarDocumento(css, estadoJson, js) {
     }
     return el;
   }
-  var diasVisibles = 7, confirmaDescartar = false;
+  var diasVisibles = 7, confirmaDescartar = false, borrarId = null, borrarReloj = null;
+  function borrarFila(id) {
+    clearTimeout(borrarReloj);
+    if (borrarId !== id) {            // primer toque: pide confirmar, y se desarma solo a los 5 segundos
+      borrarId = id; pintar();
+      borrarReloj = setTimeout(function () { borrarId = null; pintar(); }, 5000);
+      return;
+    }
+    borrarId = null;
+    cambiar(function (e) { e.tomas = e.tomas.filter(function (x) { return x.id !== id; }); });
+  }
 
   function pintar() {
     var v = $('vista'), cont = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
@@ -312,8 +322,12 @@ function armarDocumento(css, estadoJson, js) {
       var sec = h('section', { class: 'panel dia' }, h('div', { class: 'cab' }, h('h2', null, nombreDia(k)),
         h('span', null, s.n + (s.n === 1 ? ' toma' : ' tomas') + ' · ' + s.min + ' min' + (s.ml ? ' · ' + s.ml + ' ml' : ''))));
       porDia[k].forEach(function (t) {
-        sec.appendChild(h('button', { type: 'button', class: 'toma', 'aria-label': 'Editar la toma de las ' + hora(t.ini), onclick: function () { abrir(t, false); } },
-          h('span', { class: 'h' }, hora(t.ini)), h('span', { class: 'q' }, describir(t)), h('span', { class: 'e' }, 'Editar')));
+        var porBorrar = borrarId === t.id;
+        sec.appendChild(h('div', { class: 'toma' },
+          h('span', { class: 'h' }, hora(t.ini)), h('span', { class: 'q' }, describir(t)),
+          h('button', { type: 'button', class: 'mini', 'aria-label': 'Editar la toma de las ' + hora(t.ini), onclick: function () { abrir(t, false); } }, 'Editar'),
+          h('button', { type: 'button', class: 'mini peligro' + (porBorrar ? ' confirma' : ''), 'aria-label': (porBorrar ? 'Confirmar el borrado de la toma de las ' : 'Borrar la toma de las ') + hora(t.ini),
+            onclick: function () { borrarFila(t.id); } }, porBorrar ? 'Confirmar' : 'Borrar')));
       });
       cont.appendChild(sec);
     });

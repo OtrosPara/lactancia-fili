@@ -14,7 +14,7 @@ var CUERPO = '<main>\n<header><h1>Lactancia Fili</h1><span id="aviso" role="stat
   '<label for="fMl">Mamadera (ml)<input id="fMl" type="number" inputmode="numeric" min="0" max="500" step="5"></label>\n' +
   '<p id="error" role="alert"></p>\n' +
   '<div class="fila"><button type="submit" class="principal" id="bGuardar">Guardar</button><button type="button" id="bCancelar">Cancelar</button></div>\n' +
-  '<button type="button" class="texto peligro" id="bBorrar">Borrar esta toma</button>\n</form></dialog>\n';
+  '<button type="button" class="peligro" id="bBorrar">Borrar esta toma</button>\n</form></dialog>\n';
 function armarDocumento(css, estadoJson, js) {
   return '<!DOCTYPE html>\n<html lang="es">\n<head>\n' + CABEZA + '<style id="css">' + css + '</style>\n</head>\n<body>\n' + CUERPO +
     '<script type="application/json" id="estado">' + estadoJson.replace(/</g, '\\u003c') + '<\/script>\n' +
@@ -147,7 +147,17 @@ function armarDocumento(css, estadoJson, js) {
     }
     return el;
   }
-  var diasVisibles = 7, confirmaDescartar = false;
+  var diasVisibles = 7, confirmaDescartar = false, borrarId = null, borrarReloj = null;
+  function borrarFila(id) {
+    clearTimeout(borrarReloj);
+    if (borrarId !== id) {            // primer toque: pide confirmar, y se desarma solo a los 5 segundos
+      borrarId = id; pintar();
+      borrarReloj = setTimeout(function () { borrarId = null; pintar(); }, 5000);
+      return;
+    }
+    borrarId = null;
+    cambiar(function (e) { e.tomas = e.tomas.filter(function (x) { return x.id !== id; }); });
+  }
 
   function pintar() {
     var v = $('vista'), cont = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
@@ -204,8 +214,12 @@ function armarDocumento(css, estadoJson, js) {
       var sec = h('section', { class: 'panel dia' }, h('div', { class: 'cab' }, h('h2', null, nombreDia(k)),
         h('span', null, s.n + (s.n === 1 ? ' toma' : ' tomas') + ' · ' + s.min + ' min' + (s.ml ? ' · ' + s.ml + ' ml' : ''))));
       porDia[k].forEach(function (t) {
-        sec.appendChild(h('button', { type: 'button', class: 'toma', 'aria-label': 'Editar la toma de las ' + hora(t.ini), onclick: function () { abrir(t, false); } },
-          h('span', { class: 'h' }, hora(t.ini)), h('span', { class: 'q' }, describir(t)), h('span', { class: 'e' }, 'Editar')));
+        var porBorrar = borrarId === t.id;
+        sec.appendChild(h('div', { class: 'toma' },
+          h('span', { class: 'h' }, hora(t.ini)), h('span', { class: 'q' }, describir(t)),
+          h('button', { type: 'button', class: 'mini', 'aria-label': 'Editar la toma de las ' + hora(t.ini), onclick: function () { abrir(t, false); } }, 'Editar'),
+          h('button', { type: 'button', class: 'mini peligro' + (porBorrar ? ' confirma' : ''), 'aria-label': (porBorrar ? 'Confirmar el borrado de la toma de las ' : 'Borrar la toma de las ') + hora(t.ini),
+            onclick: function () { borrarFila(t.id); } }, porBorrar ? 'Confirmar' : 'Borrar')));
       });
       cont.appendChild(sec);
     });
